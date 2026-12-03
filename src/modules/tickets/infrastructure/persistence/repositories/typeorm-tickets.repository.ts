@@ -88,19 +88,24 @@ export class TypeOrmTicketsRepository implements TicketsRepository {
     if (filters.gameId) qb.andWhere('t.gameId = :gameId', { gameId: filters.gameId });
     if (filters.status) qb.andWhere('t.status = :status', { status: filters.status });
 
+    // Tres filtros INDEPENDIENTES, cada uno en su propio `if`:
+    //   1. drawTime  — hora del sorteo (15:00), sin fecha
+    //   2. drawFrom/drawTo — rango sobre `drawAt`
+    //   3. from/to   — rango sobre `createdAt`
+    //
+    // Antes los tres colgaban de una sola cadena if/else-if encabezada por
+    // `drawTime`, así que al elegir un sorteo las ramas de `from`/`to`
+    // quedaban inalcanzables y la consulta perdía el rango de fechas: la
+    // pantalla de facturas devolvía TODO el histórico de esa hora de sorteo
+    // en vez del día filtrado.
     if (filters.drawTime) {
-      // drawTime filter combines with optional drawFrom/drawTo range.
-      const timeExpr = `to_char(t.drawAt AT TIME ZONE '${BUSINESS_TZ}', 'HH24:MI') = :drawTime`;
-      if (filters.drawFrom && filters.drawTo) {
-        qb.andWhere(`t.drawAt BETWEEN :drawFrom AND :drawTo AND ${timeExpr}`, {
-          drawFrom: filters.drawFrom,
-          drawTo: filters.drawTo,
-          drawTime: filters.drawTime,
-        });
-      } else {
-        qb.andWhere(timeExpr, { drawTime: filters.drawTime });
-      }
-    } else if (filters.drawFrom && filters.drawTo) {
+      qb.andWhere(
+        `to_char(t.drawAt AT TIME ZONE '${BUSINESS_TZ}', 'HH24:MI') = :drawTime`,
+        { drawTime: filters.drawTime },
+      );
+    }
+
+    if (filters.drawFrom && filters.drawTo) {
       qb.andWhere('t.drawAt BETWEEN :drawFrom AND :drawTo', {
         drawFrom: filters.drawFrom,
         drawTo: filters.drawTo,
@@ -109,7 +114,9 @@ export class TypeOrmTicketsRepository implements TicketsRepository {
       qb.andWhere('t.drawAt >= :drawFrom', { drawFrom: filters.drawFrom });
     } else if (filters.drawTo) {
       qb.andWhere('t.drawAt <= :drawTo', { drawTo: filters.drawTo });
-    } else if (filters.from && filters.to) {
+    }
+
+    if (filters.from && filters.to) {
       qb.andWhere('t.createdAt BETWEEN :from AND :to', {
         from: filters.from,
         to: filters.to,
