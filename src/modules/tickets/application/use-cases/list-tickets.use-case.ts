@@ -163,7 +163,17 @@ export class ListTickets implements UseCase<ListTicketsInput, ListTicketsOutput>
         totalBilled += ticket.total;
         if (evaluation.totalPrize > 0) totalWonPrize += evaluation.totalPrize;
       }
-      items.push(toTicketOutput(ticket, draw !== null, wonForItem, null, sellerNameById.get(ticket.sellerId) ?? null));
+      items.push(
+        toTicketOutput(
+          ticket,
+          draw !== null,
+          wonForItem,
+          null,
+          sellerNameById.get(ticket.sellerId) ?? null,
+          draw?.winningNumber ?? null,
+          isValid ? evaluation.lines : null,
+        ),
+      );
     }
 
     return {

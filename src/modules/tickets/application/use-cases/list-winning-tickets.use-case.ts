@@ -163,6 +163,8 @@ export class ListWinningTickets
           evaluation.totalPrize,
           salePointNameById.get(ticket.salePointId) ?? null,
           sellerNameById.get(ticket.sellerId) ?? null,
+          result?.winningNumber ?? null,
+          evaluation.lines,
         ),
         totalPrize: evaluation.totalPrize,
         lines: evaluation.lines,
