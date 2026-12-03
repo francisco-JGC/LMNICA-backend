@@ -5,10 +5,9 @@ export const MOVEMENTS_REPOSITORY = Symbol('MOVEMENTS_REPOSITORY');
 
 export interface FindMovementsFilters {
   salePointId?: string;
+  sellerId?: string;
   /** Restrict to movements in these sucursales (partner scoping). Empty = no rows. */
   salePointIds?: string[];
-  /** When set, filter by seller — bypasses salePoint scoping entirely. */
-  sellerId?: string;
   /**
    * When true and no specific salePointId filter is active, also include
    * seller-level movements (salePointId IS NULL).

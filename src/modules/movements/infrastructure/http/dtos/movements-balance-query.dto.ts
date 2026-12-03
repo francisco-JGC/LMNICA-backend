@@ -26,14 +26,6 @@ export class MovementsBalanceQueryDto {
   salePointIds?: string[];
 
   @IsOptional()
-  @IsDateString()
-  from?: string;
-
-  @IsOptional()
-  @IsDateString()
-  to?: string;
-
-  @IsOptional()
   @IsUUID()
   gameId?: string;
 
@@ -41,4 +33,12 @@ export class MovementsBalanceQueryDto {
   @IsString()
   @Matches(/^\d{2}:\d{2}$/)
   drawTime?: string;
+
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
 }

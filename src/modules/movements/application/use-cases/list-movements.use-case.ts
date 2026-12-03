@@ -12,8 +12,8 @@ import {
   type MovementsRepository,
 } from '../../domain/repositories/movements.repository';
 import { MovementType } from '../../domain/value-objects/movement-type';
-import type { Movement } from '../../domain/entities/movement.entity';
 import { toMovementOutput, type MovementOutput } from '../dtos/movement.output';
+import type { Movement } from '../../domain/entities/movement.entity';
 
 export interface ListMovementsInput {
   requesterId: string;

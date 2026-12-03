@@ -222,13 +222,19 @@ export class GetMovementsBalance
       const pct = sp?.partnerPaymentPercentage ?? null;
       const partnerSalary =
         pct !== null ? Math.round((billed * pct) / 100) : null;
-      // Net descuenta `wonPrize` + salario del encargado y suma `adjustments`
-      // con su propio signo (positivo = ingresa al net, negativo = reduce).
+      // Signos de `deposits` y `withdrawals` según el significado operativo
+      // de cada tipo a nivel sucursal:
+      //   - Cobro (deposit): el admin YA cobró ese dinero, así que deja de
+      //     adeudarlo la sucursal → RESTA del net.
+      //   - Ajuste de premio (withdrawal): el admin pagó un premio por cuenta
+      //     de la sucursal → SUMA al net.
+      // Son inversos a la lectura ingenua de "depósito suma / retiro resta",
+      // y por eso la UI renombra ambos tipos en los movimientos de vendedor.
       const net =
         billed -
         wonPrize -
-        (partnerSalary ?? 0) +
-        deposits -
+        (partnerSalary ?? 0) -
+        deposits +
         withdrawals -
         expenses +
         adjustments;

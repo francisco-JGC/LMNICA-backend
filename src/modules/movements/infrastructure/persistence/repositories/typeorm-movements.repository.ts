@@ -43,6 +43,9 @@ export class TypeOrmMovementsRepository implements MovementsRepository {
   async findMany(filters: FindMovementsFilters): Promise<Movement[]> {
     if (filters.salePointIds && filters.salePointIds.length === 0) return [];
 
+    // Always use QueryBuilder when a sale-point scope is present so that
+    // seller-level movements (salePointId IS NULL) are included and correctly
+    // attributed to their branch via the users table.
     if (filters.salePointId || filters.salePointIds?.length) {
       const rows = await this.buildScopedQb(filters)
         .orderBy('m.occurredAt', 'DESC')
@@ -76,8 +79,10 @@ export class TypeOrmMovementsRepository implements MovementsRepository {
   }
 
   /**
-   * QueryBuilder that includes seller-level movements (salePointId IS NULL)
-   * attributed to their branch via the users table.
+   * QueryBuilder used to include seller-level movements (salePointId IS NULL)
+   * attributed to their branch via the users table. Handles both exact-branch
+   * (salePointId singular) and multi-branch (salePointIds array) cases.
+   * Prevents partners from seeing movements from other branches.
    */
   private buildScopedQb(
     filters: FindMovementsFilters,
@@ -85,6 +90,7 @@ export class TypeOrmMovementsRepository implements MovementsRepository {
     const qb = this.repo.createQueryBuilder('m');
 
     if (filters.salePointId) {
+      // Exact branch: direct movements + seller movements for sellers of this branch.
       qb.where(
         '(m.salePointId = :salePointId OR ' +
           '(m.salePointId IS NULL AND m.sellerId IS NOT NULL AND ' +
@@ -92,6 +98,7 @@ export class TypeOrmMovementsRepository implements MovementsRepository {
         { salePointId: filters.salePointId },
       );
     } else {
+      // All accessible branches.
       qb.where(
         '(m.salePointId IN (:...salePointIds) OR ' +
           '(m.salePointId IS NULL AND m.sellerId IS NOT NULL AND ' +
@@ -128,23 +135,31 @@ export class TypeOrmMovementsRepository implements MovementsRepository {
 
   private buildWhere(
     filters: FindMovementsFilters,
-  ): FindOptionsWhere<MovementOrmEntity> {
-    const where: FindOptionsWhere<MovementOrmEntity> = {};
-    if (filters.sellerId) where.sellerId = filters.sellerId;
-    if (filters.type) where.type = filters.type;
+  ): FindOptionsWhere<MovementOrmEntity> | FindOptionsWhere<MovementOrmEntity>[] {
+    const base: FindOptionsWhere<MovementOrmEntity> = {};
+    if (filters.type) base.type = filters.type;
+    if (filters.sellerId) base.sellerId = filters.sellerId;
     if (filters.from && filters.to) {
-      where.occurredAt = Between(filters.from, filters.to);
+      base.occurredAt = Between(filters.from, filters.to);
     } else if (filters.from) {
-      where.occurredAt = MoreThanOrEqual(filters.from);
+      base.occurredAt = MoreThanOrEqual(filters.from);
     } else if (filters.to) {
-      where.occurredAt = LessThanOrEqual(filters.to);
+      base.occurredAt = LessThanOrEqual(filters.to);
     }
-    if (filters.sellerId) return where;
+
     if (filters.salePointId) {
-      where.salePointId = filters.salePointId;
-    } else if (filters.salePointIds && filters.salePointIds.length > 0) {
-      where.salePointId = In(filters.salePointIds);
+      return { ...base, salePointId: filters.salePointId };
     }
-    return where;
+
+    // When filtering by seller only, skip salePointId scoping entirely.
+    if (filters.sellerId) {
+      return base;
+    }
+
+    if (filters.salePointIds && filters.salePointIds.length > 0) {
+      return { ...base, salePointId: In(filters.salePointIds) };
+    }
+
+    return base;
   }
 }
